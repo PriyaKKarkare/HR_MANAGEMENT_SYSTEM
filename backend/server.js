@@ -1,7 +1,8 @@
 
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
 
 // Database
 const connectDB = require("./config/db");
@@ -15,65 +16,131 @@ const settingsRoutes = require("./routes/settingsRoutes");
 
 // Authentication Middleware
 const {
-	protect,
-	authorizeRoles,
+  protect,
+  authorizeRoles,
 } = require("./middleware/authMiddleware");
 
 const app = express();
 
-// Middleware
+// ------------------------------------
+// ENVIRONMENT CONFIGURATION
+// ------------------------------------
+
+const PORT = process.env.PORT || 5000;
+
+const NODE_ENV = process.env.NODE_ENV || "development";
+
+// Allow both Local and Production Frontends
+const allowedOrigins = (
+  process.env.CORS_ORIGIN ||
+  "http://localhost:3000"
+)
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+// ------------------------------------
+// CORS MIDDLEWARE
+// ------------------------------------
+
 app.use(
-	cors({
-		origin: "http://localhost:3000",
-	})
+  cors({
+    origin: (origin, callback) => {
+      // Allow Postman and server-to-server requests
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      const normalizedOrigin = origin.replace(/\/$/, "");
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
+  })
 );
 
+// Parse JSON
 app.use(express.json());
 
-// Public Authentication Routes
+// ------------------------------------
+// PUBLIC ROUTES
+// ------------------------------------
+
 app.use("/api/auth", authRoutes);
 
-// Admin Only Routes
+// ------------------------------------
+// ADMIN PROTECTED ROUTES
+// ------------------------------------
+
 app.use(
-	"/api/employees",
-	protect,
-	authorizeRoles("Admin"),
-	employeeRoutes
+  "/api/employees",
+  protect,
+  authorizeRoles("Admin"),
+  employeeRoutes
 );
 
 app.use(
-	"/api/attendance",
-	protect,
-	authorizeRoles("Admin"),
-	attendanceRoutes
+  "/api/attendance",
+  protect,
+  authorizeRoles("Admin"),
+  attendanceRoutes
 );
 
-// Leave Routes
+// ------------------------------------
+// LEAVE ROUTES
+// ------------------------------------
+
 app.use("/api/leaves", leaveRoutes);
+
+// ------------------------------------
+// SETTINGS ROUTES
+// ------------------------------------
+
 app.use("/api/settings", settingsRoutes);
 
-// Home API
+// ------------------------------------
+// HEALTH CHECK
+// ------------------------------------
+
 app.get("/", (req, res) => {
-	res.status(200).json({
-		success: true,
-		message: "HR Management System API is running",
-	});
+  res.status(200).json({
+    success: true,
+    message: "HR Management System API is running",
+    environment: NODE_ENV,
+  });
 });
 
-// Start Server
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Server is healthy",
+  });
+});
+
+// ------------------------------------
+// START SERVER
+// ------------------------------------
+
 const startServer = async () => {
-	try {
-		await connectDB();
+  try {
+    await connectDB();
 
-		const PORT = process.env.PORT || 5000;
-
-		app.listen(PORT, () => {
-			console.log(`Server running on port ${PORT}`);
-		});
-	} catch (error) {
-		console.error("Server startup failed:", error.message);
-		process.exit(1);
-	}
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log("--------------------------------");
+      console.log("HR MANAGEMENT SYSTEM");
+      console.log("--------------------------------");
+      console.log(`Environment: ${NODE_ENV}`);
+      console.log(`Server running on port ${PORT}`);
+      console.log("MongoDB Connected Successfully");
+      console.log("--------------------------------");
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
 };
 
 startServer();
