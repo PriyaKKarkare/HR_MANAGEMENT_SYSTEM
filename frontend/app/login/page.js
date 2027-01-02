@@ -14,8 +14,12 @@ import {
 	CircularProgress,
 } from "@mui/material";
 
-const API_URL =
-	process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+// const API_URL =
+// 	process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
+const API_URL = (
+	process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
+).replace(/\/$/, "");
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -46,6 +50,7 @@ export default function LoginPage() {
 
 			const response = await fetch(`${API_URL}/auth/login`, {
 				method: "POST",
+				credentials: "include",
 				headers: {
 					"Content-Type": "application/json",
 				},

@@ -30,11 +30,8 @@ const PORT = process.env.PORT || 5000;
 
 const NODE_ENV = process.env.NODE_ENV || "development";
 
-// Allow both Local and Production Frontends
-const allowedOrigins = (
-  process.env.CORS_ORIGIN ||
-  "http://localhost:3000"
-)
+// Allowed frontend origins
+const allowedOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
@@ -43,27 +40,29 @@ const allowedOrigins = (
 // CORS MIDDLEWARE
 // ------------------------------------
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow Postman and server-to-server requests
-      if (!origin) {
-        return callback(null, true);
-      }
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ""))) {
+      return callback(null, true);
+    }
 
-      const normalizedOrigin = origin.replace(/\/$/, "");
+    return callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
 
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
 
-      return callback(new Error("Not allowed by CORS"));
-    },
-  })
-);
+// Apply CORS before all routes
+app.use(cors(corsOptions));
 
 // Parse JSON
 app.use(express.json());
+
+// Parse cookies (if your authentication uses cookies)
+const cookieParser = require("cookie-parser");
+app.use(cookieParser());
 
 // ------------------------------------
 // PUBLIC ROUTES
@@ -121,6 +120,26 @@ app.get("/health", (req, res) => {
 });
 
 // ------------------------------------
+// ERROR HANDLING
+// ------------------------------------
+
+app.use((err, req, res, next) => {
+  console.error("Server Error:", err.message);
+
+  if (err.message === "Not allowed by CORS") {
+    return res.status(403).json({
+      success: false,
+      message: "CORS: Origin not allowed",
+    });
+  }
+
+  res.status(500).json({
+    success: false,
+    message: "Internal Server Error",
+  });
+});
+
+// ------------------------------------
 // START SERVER
 // ------------------------------------
 
@@ -134,6 +153,12 @@ const startServer = async () => {
       console.log("--------------------------------");
       console.log(`Environment: ${NODE_ENV}`);
       console.log(`Server running on port ${PORT}`);
+      console.log("Allowed Origins:");
+
+      allowedOrigins.forEach((origin) => {
+        console.log(`- ${origin}`);
+      });
+
       console.log("MongoDB Connected Successfully");
       console.log("--------------------------------");
     });
